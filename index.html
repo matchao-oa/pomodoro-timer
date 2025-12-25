@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 뽀모도로 독서실</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --main-color: #BAD4AA; 
+            --star-active: #f1c40f; 
+            --star-dim: #dfe6e9;
+        }
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        .app-container { width: 100%; max-width: 1100px; display: flex; flex-direction: column; gap: 20px; }
+        .top-row { display: flex; flex-direction: row; gap: 20px; align-items: stretch; }
+        @media (max-width: 600px) { .top-row { flex-direction: column; } }
+
+        section { background: white; border-radius: 20px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); flex: 1; }
+
+        /* 타이머 영역 */
+        .timer-section { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .timer-progress {
+            width: 240px; height: 240px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: conic-gradient(#BAD4AA 360deg, #eee 0deg);
+            margin: 15px 0;
+        }
+        .timer-inner { width: 215px; height: 215px; border-radius: 50%; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #timer-display { font-size: 4rem; font-weight: 800; color: #EBF5DF; }
+
+        /* 유튜브 영역 */
+        .video-wrapper { position: relative; padding-bottom: 56.25%; height: 0; background: #000; border-radius: 15px; overflow: hidden; margin-top: 10px; }
+        .video-wrapper iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        
+        /* [수정] 비주얼라이저: 위치를 조금 더 아래로 (margin-top 증가) */
+        .visualizer-container { 
+            display: flex; align-items: flex-end; justify-content: space-between; gap: 2px; 
+            height: 40px; 
+            margin-top: 30px; /* 기존 15px에서 30px로 변경하여 아래로 내림 */
+            padding: 10px; background: #fffff; border-radius: 15px;
+            width: 100%; box-sizing: border-box;
+        }
+        .bar { flex: 1; max-width: 8px; background: #BAD4AA; border-radius: 4px; height: 8px; animation: bounce 1s ease-in-out infinite; }
+        @keyframes bounce { 0%, 100% { height: 8px; } 50% { height: 35px; } }
+        .bar:nth-child(3n) { animation-duration: 0.8s; }
+        .bar:nth-child(2n) { animation-duration: 1.1s; }
+
+        .cheer-message {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #88A080;
+            font-weight: 500;
+        }
+
+        /* 투두 디자인 유지 */
+        .todo-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        #todo-input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1rem; outline: none; }
+        #add-btn { background: #BAD4AA; color: white; padding: 0 20px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
+        #todo-list { list-style: none; padding: 0; }
+        #todo-list li { display: flex; align-items: center; padding: 12px; border-bottom: 1px solid #f5f5f5; gap: 12px; }
+        .star-btn { cursor: pointer; font-size: 1.6rem; color: var(--star-dim); background: none; border: none; padding: 0; }
+        .star-btn.active { color: var(--star-active); }
+        .todo-text { flex: 1; font-size: 1rem; }
+        .todo-text.completed { text-decoration: line-through; color: #ccc; }
+
+        button { cursor: pointer; border: none; transition: 0.2s; }
+        #start-btn { background: #F0F7EE; color: #888; border-radius: 10px; padding: 10px 25px; }
+        #toast { position: fixed; top: 30px; left: 50%; transform: translateX(-50%); background: #BAD4AA; color: white; padding: 15px 30px; border-radius: 50px; font-weight: bold; display: none; z-index: 999; }
+    </style>
+</head>
+<body>
+
+    <div id="toast">✨ 고생했어요! 잠시 쉬어볼까요? ✨</div>
+
+    <div class="app-container">
+        <div class="top-row">
+            <section class="timer-section">
+                <div id="mode-text" style="font-weight:bold;">Focus Time</div>
+                <div class="timer-progress" id="progress-circle">
+                    <div class="timer-inner">
+                        <div style="font-size: 0.8rem; color: #888;">
+                            <input type="number" id="custom-min" value="25" min="1" style="width:35px; text-align:center; border:none; background:none; color: #848C8E; border-bottom:1px solid #ddd;"> 분
+                        </div>
+                        <div id="timer-display">25:00</div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button onclick="toggleTimer()" id="start-btn">시작</button>
+                    <button onclick="resetTimer()" style="background:#eee; color:#666; padding:10px 20px; border-radius:10px;">초기화</button>
+                </div>
+            </section>
+
+            <section class="youtube-section">
+                <div style="display:flex; gap:8px;">
+                    <input type="text" id="video-url" placeholder="유튜브 주소" style="flex:1; padding:10px; border-radius:10px; border:1px solid #ddd;">
+                    <button onclick="loadVideo()" style="background:#333; color:white; border-radius:10px; padding:0 15px;">확인</button>
+                </div>
+                <div class="video-wrapper"><iframe id="yt-player" src="" frameborder="0" allowfullscreen></iframe></div>
+                
+                <div class="visualizer-container">
+                    <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                    <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                    <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                    <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                </div>
+
+                <div class="cheer-message">오늘도 당신의 꿈을 응원합니다 ✨</div>
+            </section>
+        </div>
+
+        <section class="todo-section">
+            <div class="todo-header">
+                <h3 style="margin:0">오늘의 할 일 <span id="count" style="font-size:0.8rem; color:#999;">(0/10)</span></h3>
+                <button onclick="clearAllTodos()" style="background:none; border:1px solid #ff7675; color:#ff7675; border-radius:8px; padding:5px 12px; font-size:0.8rem;">전체 삭제</button>
+            </div>
+            <div class="input-group">
+                <input type="text" id="todo-input" placeholder="할 일을 적어보세요">
+                <button id="add-btn" onclick="addNewTodo()">추가</button>
+            </div>
+            <ul id="todo-list"></ul>
+        </section>
+    </div>
+
+    <script>
+        let timer, isRunning = false, timeLeft, totalTime;
+        const display = document.getElementById('timer-display');
+        const progressCircle = document.getElementById('progress-circle');
+        const customMin = document.getElementById('custom-min');
+        const input = document.getElementById('todo-input');
+        const list = document.getElementById('todo-list');
+
+        function updateDisplay() {
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            display.innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            const deg = (timeLeft / totalTime) * 360;
+            progressCircle.style.background = `conic-gradient(#BAD4AA ${deg}deg, #eee ${deg}deg)`;
+        }
+
+        function toggleTimer() {
+            if (isRunning) { clearInterval(timer); document.getElementById('start-btn').innerText = "시작"; }
+            else {
+                if (!timeLeft || timeLeft == customMin.value*60) { timeLeft = customMin.value*60; totalTime = timeLeft; }
+                timer = setInterval(() => { timeLeft--; updateDisplay(); if (timeLeft <= 0) { clearInterval(timer); handleEnd(); } }, 1000);
+                document.getElementById('start-btn').innerText = "정지";
+            }
+            isRunning = !isRunning;
+        }
+
+        function handleEnd() {
+            document.getElementById('toast').style.display = 'block';
+            setTimeout(() => document.getElementById('toast').style.display = 'none', 4000);
+            timeLeft = customMin.value * 60; totalTime = timeLeft;
+            updateDisplay(); isRunning = false; document.getElementById('start-btn').innerText = "시작";
+        }
+
+        function resetTimer() { clearInterval(timer); isRunning = false; timeLeft = customMin.value*60; totalTime = timeLeft; updateDisplay(); document.getElementById('start-btn').innerText = "시작"; }
+
+        function loadVideo() {
+            const url = document.getElementById('video-url').value;
+            let id = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
+            if(id) document.getElementById('yt-player').src = `https://www.youtube.com/embed/${id}?origin=${window.location.origin}`;
+        }
+
+        function addNewTodo() {
+            const text = input.value.trim();
+            if (text) { render(text, false, false); save(); input.value = ''; input.focus(); }
+        }
+
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addNewTodo(); } });
+
+        function render(text, checked, starred) {
+            const li = document.createElement('li');
+            li.innerHTML = `
+                <button class="star-btn ${starred ? 'active' : ''}">★</button>
+                <input type="checkbox" ${checked ? 'checked' : ''} style="width:18px; height:18px;">
+                <span class="todo-text ${checked ? 'completed' : ''}" style="flex:1;">${text}</span>
+                <button onclick="this.parentElement.remove(); save();" style="background:none; color:#ccc;">✕</button>
+            `;
+            li.querySelector('.star-btn').onclick = function() { this.classList.toggle('active'); save(); };
+            li.querySelector('input').onchange = () => { li.querySelector('.todo-text').classList.toggle('completed'); save(); };
+            list.prepend(li);
+            updateCount();
+        }
+
+        function save() {
+            const data = [];
+            document.querySelectorAll('#todo-list li').forEach(li => {
+                data.push({ text: li.querySelector('.todo-text').innerText, checked: li.querySelector('input').checked, starred: li.querySelector('.star-btn').classList.contains('active') });
+            });
+            localStorage.setItem('study_final_fixed', JSON.stringify(data));
+            updateCount();
+        }
+
+        function updateCount() { document.getElementById('count').innerText = `(${document.querySelectorAll('#todo-list li').length}/10)`; }
+        function clearAllTodos() { if(confirm("삭제하시겠습니까?")) { list.innerHTML = ''; save(); } }
+
+        window.onload = () => {
+            timeLeft = customMin.value * 60; totalTime = timeLeft;
+            const saved = JSON.parse(localStorage.getItem('study_final_fixed')) || [];
+            saved.forEach(t => render(t.text, t.checked, t.starred));
+            updateDisplay();
+        };
+    </script>
+</body>
+</html>
